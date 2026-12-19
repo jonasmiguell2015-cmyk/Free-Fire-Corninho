@@ -1,0 +1,1878 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Free Fire Corninho RPG</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f172a;
+            color: #fff;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+        .btn-game {
+            transition: transform 0.1s ease, filter 0.15s ease;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.35), 0 10px 20px rgba(0,0,0,0.3);
+        }
+        .btn-game:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.35);
+        }
+        .lobby-bg {
+            background: radial-gradient(circle at 50% 35%, #334155 0%, #0f172a 65%, #020617 100%);
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float {
+            animation: float 2.8s ease-in-out infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 20px rgba(245, 158, 11, 0.45); }
+            50% { box-shadow: 0 0 38px rgba(245, 158, 11, 0.85); }
+        }
+        .glow-amber {
+            animation: pulseGlow 2s ease-in-out infinite;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        #toast-container {
+            position: fixed;
+            top: 76px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 60;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen overflow-hidden bg-slate-950">
+
+    <!-- Notificações (Toast) -->
+    <div id="toast-container" class="flex flex-col items-center gap-2"></div>
+
+    <!-- ==================== MENU DE LOBBY ==================== -->
+    <div id="lobby-screen" class="lobby-bg fixed inset-0 z-40 flex flex-col justify-between p-4 sm:p-6 overflow-y-auto">
+        <!-- Topo: Logo e Patente -->
+        <div class="flex flex-wrap items-center justify-between gap-3 max-w-5xl w-full mx-auto">
+            <div>
+                <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-red-500 drop-shadow">
+                    🔥 FREE FIRE CORNINHO
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-400 font-semibold">RPG • Battle Royale • Ranqueada</p>
+            </div>
+
+            <!-- Cartão de Patente -->
+            <div class="bg-slate-900/90 border border-amber-500/40 rounded-2xl px-4 py-2.5 flex items-center gap-3 shadow-xl min-w-[220px]">
+                <div id="lobby-rank-icon" class="text-3xl">🥉</div>
+                <div class="flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="lobby-rank-name" class="text-sm font-black text-amber-300">Bronze</span>
+                        <span id="lobby-rank-pts" class="text-xs font-bold text-slate-300">0 pts</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-1 border border-slate-700">
+                        <div id="lobby-rank-bar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 mt-1.5">
+                        <button onclick="openRankBackupModal()" class="text-[10px] font-bold text-sky-300 hover:text-sky-200 underline">
+                            💾 Salvar / Restaurar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Centro: Personagem em destaque e Seleção de Classe -->
+        <div class="flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-12 max-w-5xl w-full mx-auto my-auto py-4">
+            <!-- Avatar -->
+            <div class="flex flex-col items-center">
+                <div class="relative flex items-center justify-center w-40 h-40 sm:w-52 sm:h-52 rounded-full bg-gradient-to-b from-amber-500/20 to-orange-600/5 border-2 border-amber-400/40 shadow-2xl">
+                    <!-- Boneco SVG: 2 chifres, barbinha e calça angelical -->
+                    <svg id="lobby-avatar-svg" viewBox="0 0 180 210" class="w-36 h-44 sm:w-44 sm:h-52 animate-float drop-shadow-[0_12px_22px_rgba(0,0,0,0.65)]" aria-label="Personagem Corninho">
+                        <!-- Sombra -->
+                        <ellipse cx="90" cy="198" rx="42" ry="8" fill="rgba(0,0,0,0.45)" />
+
+                        <!-- Mochila (atrás do corpo) -->
+                        <g id="svg-backpack" opacity="0">
+                            <rect x="40" y="88" width="22" height="36" rx="7" fill="#334155" stroke="#0f172a" stroke-width="2" />
+                            <rect x="118" y="88" width="22" height="36" rx="7" fill="#334155" stroke="#0f172a" stroke-width="2" />
+                        </g>
+
+                        <!-- Chifre Esquerdo -->
+                        <path id="svg-horn-left" d="M66 56 C44 48, 34 25, 44 10 C50 22, 58 34, 74 48 Z" fill="url(#hornGrad)" stroke="#fef08a" stroke-width="2" />
+                        <!-- Chifre Direito -->
+                        <path id="svg-horn-right" d="M114 56 C136 48, 146 25, 136 10 C130 22, 122 34, 106 48 Z" fill="url(#hornGrad)" stroke="#fef08a" stroke-width="2" />
+
+                        <!-- Calça Angelical (Perna Esquerda) -->
+                        <path d="M64 128 L86 128 L82 184 L58 184 Z" fill="url(#angelGrad)" stroke="#e0f2fe" stroke-width="2" />
+                        <path d="M66 142 L83 142 L81 153 L64 153 Z" fill="#ffffff" opacity="0.85" />
+                        <!-- Calça Angelical (Perna Direita) -->
+                        <path d="M94 128 L116 128 L122 184 L98 184 Z" fill="url(#angelGrad)" stroke="#e0f2fe" stroke-width="2" />
+                        <path d="M97 142 L114 142 L116 153 L99 153 Z" fill="#ffffff" opacity="0.85" />
+
+                        <!-- Tênis -->
+                        <rect id="svg-shoe-left" x="54" y="180" width="30" height="12" rx="6" fill="#f8fafc" stroke="#0284c7" stroke-width="2" />
+                        <rect id="svg-shoe-right" x="96" y="180" width="30" height="12" rx="6" fill="#f8fafc" stroke="#0284c7" stroke-width="2" />
+
+                        <!-- Corpo / Camiseta -->
+                        <rect id="svg-shirt" x="58" y="88" width="64" height="46" rx="14" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5" />
+                        <!-- Cinto -->
+                        <rect x="60" y="124" width="60" height="9" rx="3" fill="#0f172a" />
+                        <rect x="83" y="123" width="14" height="11" rx="2" fill="#facc15" />
+
+                        <!-- Braços -->
+                        <path d="M58 96 L38 124 L48 131 L62 110 Z" fill="#f1c27d" stroke="#0f172a" stroke-width="2" />
+                        <path d="M122 96 L142 124 L132 131 L118 110 Z" fill="#f1c27d" stroke="#0f172a" stroke-width="2" />
+
+                        <!-- Cabeça -->
+                        <circle cx="90" cy="67" r="27" fill="#f1c27d" stroke="#0f172a" stroke-width="2.5" />
+                        <!-- Pintura Facial -->
+                        <g id="svg-facepaint"></g>
+                        <!-- Cabelo / Topete -->
+                        <path id="svg-hair" d="M64 60 C66 38, 114 38, 116 60 C104 50, 76 50, 64 60 Z" fill="#0f172a" />
+
+                        <!-- Olhos -->
+                        <circle cx="79" cy="66" r="3.6" fill="#0f172a" />
+                        <circle cx="101" cy="66" r="3.6" fill="#0f172a" />
+                        <circle cx="80.2" cy="64.8" r="1.2" fill="#ffffff" />
+                        <circle cx="102.2" cy="64.8" r="1.2" fill="#ffffff" />
+
+                        <!-- Barbinha (cavanhaque / bigode + queixo) -->
+                        <g id="svg-beard">
+                            <path d="M78 79 Q90 84 102 79" fill="none" stroke="#1e1b18" stroke-width="3" stroke-linecap="round" />
+                            <path d="M83 84 Q90 96 97 84 Z" fill="#1e1b18" />
+                        </g>
+
+                        <!-- Coroa opcional para Rei do Chifre -->
+                        <path id="svg-crown" d="M73 36 L78 24 L90 32 L102 24 L107 36 Z" fill="#facc15" stroke="#fef08a" stroke-width="1.5" opacity="0" />
+
+                        <defs>
+                            <linearGradient id="hornGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#fef08a" />
+                                <stop offset="55%" stop-color="#f59e0b" />
+                                <stop offset="100%" stop-color="#b45309" />
+                            </linearGradient>
+                            <linearGradient id="angelGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#7dd3fc" />
+                                <stop offset="50%" stop-color="#0ea5e9" />
+                                <stop offset="100%" stop-color="#1d4ed8" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <div class="absolute -bottom-3 bg-slate-900 border border-amber-400/60 px-4 py-1 rounded-full text-xs font-black text-amber-300 shadow-lg">
+                        <span id="lobby-class-badge">Corninho Raiz</span>
+                    </div>
+                    <!-- Botão Vestiário ao lado do boneco -->
+                    <button onclick="openVestiario()" class="btn-game absolute -right-14 sm:-right-24 top-1/2 -translate-y-1/2 bg-gradient-to-b from-purple-600 to-indigo-700 hover:from-purple-500 hover:to-indigo-600 border-2 border-purple-300/70 text-white font-black px-3 py-2.5 rounded-2xl shadow-xl flex flex-col items-center gap-1 text-[11px] sm:text-xs">
+                        <span class="text-xl leading-none">👕</span>
+                        <span>Vestiário</span>
+                    </button>
+                    <!-- Botão Cofre de Armas ao lado esquerdo do boneco -->
+                    <button onclick="openCofre()" class="btn-game absolute -left-14 sm:-left-24 top-1/2 -translate-y-1/2 bg-gradient-to-b from-amber-600 to-orange-700 hover:from-amber-500 hover:to-orange-600 border-2 border-amber-300/70 text-white font-black px-3 py-2.5 rounded-2xl shadow-xl flex flex-col items-center gap-1 text-[11px] sm:text-xs">
+                        <span class="text-xl leading-none">🔫</span>
+                        <span>Cofre</span>
+                    </button>
+                </div>
+
+                <!-- Botões de Ação -->
+                <div class="mt-5 flex flex-col gap-2.5">
+                    <button id="btn-continue" onclick="continueSavedGame()" class="hidden btn-game w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black text-base py-3 rounded-2xl border border-emerald-300/60 tracking-wide">
+                        ▶️ CONTINUAR PARTIDA
+                    </button>
+                    <button id="btn-start" onclick="startNewGame()" class="btn-game glow-amber w-full bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 hover:from-amber-400 hover:to-red-400 text-white font-black text-lg py-3.5 rounded-2xl border border-amber-300/70 tracking-wide">
+                        🔥 COMEÇAR PARTIDA
+                    </button>
+                </div>
+            </div>
+
+            <!-- Painel de Seleção de Classe -->
+            <div class="w-full max-w-sm bg-slate-900/85 border border-slate-700/80 rounded-3xl p-4 sm:p-5 shadow-2xl backdrop-blur-sm">
+                <div class="text-xs font-black uppercase tracking-wider text-amber-300 mb-3">
+                    ⚔️ Escolha sua Classe
+                </div>
+                <div class="flex flex-col gap-2.5">
+                    <button id="cls-raiz" onclick="selectClass('raiz')" class="class-btn text-left p-3 rounded-2xl border-2 border-amber-400 bg-amber-500/15 flex items-center gap-3 transition">
+                        <span class="text-2xl">🤠</span>
+                        <div class="flex-1">
+                            <div class="font-black text-sm text-white">Corninho Raiz</div>
+                            <div class="text-[11px] text-slate-300">100 HP • 20 Colete • MP40 Cobra</div>
+                        </div>
+                    </button>
+                    <button id="cls-ostentacao" onclick="selectClass('ostentacao')" class="class-btn text-left p-3 rounded-2xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 flex items-center gap-3 transition">
+                        <span class="text-2xl">😎</span>
+                        <div class="flex-1">
+                            <div class="font-black text-sm text-white">Ostentação</div>
+                            <div class="text-[11px] text-slate-300">120 HP • 40 Colete • MP5</div>
+                        </div>
+                    </button>
+                    <button id="cls-rei" onclick="selectClass('rei')" class="class-btn text-left p-3 rounded-2xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 flex items-center gap-3 transition">
+                        <span class="text-2xl">👑</span>
+                        <div class="flex-1">
+                            <div class="font-black text-sm text-white">Rei do Chifre</div>
+                            <div class="text-[11px] text-slate-300">150 HP • 60 Colete • AK-47 Dragão</div>
+                        </div>
+                    </button>
+                </div>
+                <p id="lobby-class-desc" class="text-[11px] text-slate-400 mt-3 text-center">
+                    Equilibrado e rápido com a MP40 Cobra.
+                </p>
+            </div>
+        </div>
+
+        <!-- Rodapé -->
+        <div class="text-center text-xs text-slate-500 max-w-5xl mx-auto w-full">
+            PC: WASD Mover • Mouse Mirar • Clique / Espaço Atirar • G Gelo • Q / 1-5 Arma • E Curar • Shift Dash
+        </div>
+    </div>
+
+    <!-- ==================== TELA DO JOGO ==================== -->
+    <div id="game-screen" class="hidden fixed inset-0 w-screen h-screen bg-slate-900">
+        <!-- Canvas Principal -->
+        <canvas id="game-canvas"></canvas>
+
+        <!-- HUD Superior -->
+        <div class="pointer-events-none fixed top-0 left-0 right-0 p-2 sm:p-3 flex items-start justify-between gap-2 z-20">
+            <!-- Status do Jogador -->
+            <div class="bg-slate-950/80 border border-slate-700/80 rounded-2xl p-2.5 sm:px-3.5 backdrop-blur-sm min-w-[175px] sm:min-w-[230px]">
+                <div class="flex items-center justify-between text-xs font-black mb-1">
+                    <span class="text-amber-300">LVL <span id="hud-lvl">1</span></span>
+                    <span id="hud-weapon" class="text-sky-300 truncate max-w-[120px]">MP40 Cobra</span>
+                </div>
+                <!-- Barra HP -->
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mb-1">
+                    <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-red-500 to-emerald-400 transition-all duration-150" style="width: 100%"></div>
+                </div>
+                <!-- Barra XP -->
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-1.5">
+                    <div id="hud-xp-bar" class="h-full bg-gradient-to-r from-amber-400 to-yellow-300 transition-all duration-150" style="width: 0%"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-300">
+                    <span>🛡️ <span id="hud-armor">0</span></span>
+                    <span>💀 <span id="hud-kills">0</span></span>
+                    <span>⏱️ <span id="hud-zone">60s</span></span>
+                </div>
+            </div>
+
+            <!-- Vivos e Botão Menu -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <div class="bg-slate-950/80 border border-slate-700/80 rounded-2xl px-3 py-2 text-center backdrop-blur-sm">
+                    <div class="text-[10px] text-slate-400 font-bold uppercase">Vivos</div>
+                    <div id="hud-alive" class="text-lg font-black text-amber-400 leading-none">10</div>
+                </div>
+                <button onclick="returnToMenu()" class="bg-slate-950/80 hover:bg-slate-800 border border-slate-600 rounded-2xl p-2.5 text-sm font-bold" title="Voltar ao Menu">
+                    🏠
+                </button>
+            </div>
+        </div>
+
+        <!-- Barra de Ações Inferior (Central/Esquerda) -->
+        <div class="fixed bottom-3 left-3 z-30 flex items-center gap-2">
+            <!-- Joystick Touch -->
+            <div id="joystick-zone" class="sm:hidden w-24 h-24 rounded-full bg-slate-950/50 border-2 border-white/25 relative flex items-center justify-center touch-none mr-1">
+                <div id="joystick-knob" class="w-10 h-10 rounded-full bg-amber-400/80 border-2 border-white shadow-lg"></div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-2">
+                <button id="btn-swap" onclick="switchWeapon()" class="btn-game bg-amber-600 hover:bg-amber-500 text-white font-bold px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm border border-amber-400/50">
+                    <span>🔄</span>
+                    <span class="hidden sm:inline">Arma (Q)</span>
+                    <span id="hud-weapon-count" class="bg-gray-900/60 px-2 py-0.5 rounded-lg text-[11px]">1/5</span>
+                </button>
+                <button id="btn-heal" onclick="useMedkit()" class="btn-game bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm border border-emerald-400/50">
+                    <span>💊</span>
+                    <span class="hidden sm:inline">Curar (E)</span>
+                    <span id="hud-kits" class="bg-gray-900/60 px-2 py-0.5 rounded-lg text-[11px]">1</span>
+                </button>
+                <button id="btn-dash" onclick="triggerDash()" class="btn-game bg-sky-600 hover:bg-sky-500 text-white font-bold px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm border border-sky-400/50">
+                    <span>⚡</span>
+                    <span class="hidden sm:inline">Dash</span>
+                </button>
+                <button id="btn-ice" onclick="deployIceWall()" class="btn-game bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm border border-cyan-200/80">
+                    <span>🧊</span>
+                    <span class="hidden sm:inline">Gelo (G)</span>
+                    <span id="hud-ice" class="bg-slate-950/70 text-cyan-200 px-2 py-0.5 rounded-lg text-[11px]">2</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- BOTÃO DE ATIRAR FIXO (SEMPRE VISÍVEL NO CANTO INFERIOR DIREITO) -->
+        <button id="btn-fire" class="btn-game fixed bottom-5 right-5 z-30 w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-br from-red-500 via-orange-500 to-amber-500 border-4 border-amber-200/80 text-white font-black flex flex-col items-center justify-center shadow-2xl active:scale-95">
+            <span class="text-3xl sm:text-4xl leading-none">🔥</span>
+            <span class="text-[11px] sm:text-xs tracking-wider mt-1">ATIRAR</span>
+        </button>
+    </div>
+
+    <!-- ==================== TELA DE FIM DE PARTIDA ==================== -->
+    <div id="gameover-screen" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-900 border-2 border-amber-500/50 rounded-3xl p-6 text-center shadow-2xl">
+            <div id="go-emoji" class="text-6xl mb-2">💀</div>
+            <h2 id="go-title" class="text-3xl font-black text-amber-400 mb-1">ELIMINADO!</h2>
+            <p id="go-subtitle" class="text-sm text-slate-300 mb-5">Mais sorte na próxima ranqueada!</p>
+
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <div class="bg-slate-800/80 rounded-2xl p-3 border border-slate-700">
+                    <div class="text-xs text-slate-400">Posição</div>
+                    <div id="go-place" class="text-xl font-black text-white">#10</div>
+                </div>
+                <div class="bg-slate-800/80 rounded-2xl p-3 border border-slate-700">
+                    <div class="text-xs text-slate-400">Abates</div>
+                    <div id="go-kills" class="text-xl font-black text-red-400">0</div>
+                </div>
+                <div class="bg-slate-800/80 rounded-2xl p-3 border border-slate-700">
+                    <div class="text-xs text-slate-400">Nível</div>
+                    <div id="go-lvl" class="text-xl font-black text-amber-300">1</div>
+                </div>
+            </div>
+
+            <!-- Pontos de Patente -->
+            <div class="bg-slate-800/90 border border-amber-500/30 rounded-2xl p-3 mb-5">
+                <div class="flex items-center justify-between text-sm font-bold mb-1">
+                    <span id="go-rank-label" class="text-amber-300">🥉 Bronze</span>
+                    <span id="go-rank-delta" class="text-emerald-400">+20 pts</span>
+                </div>
+                <div id="go-rank-promo" class="hidden text-xs font-black text-yellow-300 mt-1">🎉 SUBIU DE PATENTE!</div>
+            </div>
+
+            <!-- VOLTAR AO MENU EM CIMA DE JOGAR NOVAMENTE -->
+            <div class="flex flex-col gap-3">
+                <button onclick="returnToMenu()" class="btn-game w-full bg-slate-700 hover:bg-slate-600 text-white font-black py-3 rounded-2xl border border-slate-500">
+                    🏠 VOLTAR AO MENU
+                </button>
+                <button onclick="startNewGame()" class="btn-game w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-black py-3.5 rounded-2xl border border-amber-300/60">
+                    🔄 JOGAR NOVAMENTE
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL DE SALVAR / RESTAURAR PATENTE ==================== -->
+    <div id="rank-backup-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border-2 border-sky-400/50 rounded-3xl p-5 shadow-2xl">
+            <h3 class="text-lg font-black text-sky-300 mb-1">💾 Backup da Patente</h3>
+            <p class="text-xs text-slate-300 mb-3">
+                Se o navegador limpar o salvamento ao sair, copie seu código abaixo e cole aqui quando voltar!
+            </p>
+            <div class="mb-3">
+                <label class="text-[11px] font-bold text-slate-400 uppercase">Seu Código Atual</label>
+                <div class="flex gap-2 mt-1">
+                    <input id="rank-code-out" readonly class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs font-mono text-amber-300" />
+                    <button onclick="copyRankCode()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-3 rounded-xl">Copiar</button>
+                </div>
+            </div>
+            <div class="mb-4">
+                <label class="text-[11px] font-bold text-slate-400 uppercase">Colar Código para Restaurar</label>
+                <div class="flex gap-2 mt-1">
+                    <input id="rank-code-in" placeholder="Cole ex: CORNINHO-120" class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs font-mono text-white" />
+                    <button onclick="restoreRankCode()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 rounded-xl">Restaurar</button>
+                </div>
+            </div>
+            <button onclick="closeRankBackupModal()" class="w-full bg-slate-700 hover:bg-slate-600 text-white text-sm font-bold py-2.5 rounded-xl">Fechar</button>
+        </div>
+    </div>
+
+    <!-- ==================== CENÁRIO DO VESTIÁRIO ==================== -->
+    <div id="vestiario-screen" class="hidden lobby-bg fixed inset-0 z-50 flex flex-col p-4 sm:p-6 overflow-y-auto">
+        <!-- Topo do Vestiário -->
+        <div class="flex items-center justify-between max-w-5xl w-full mx-auto mb-4">
+            <div>
+                <h2 class="text-2xl sm:text-3xl font-black text-purple-300 flex items-center gap-2">
+                    <span>👕</span> Vestiário
+                </h2>
+                <p class="text-xs text-slate-400">Personalize seu Corninho em tempo real</p>
+            </div>
+            <button onclick="closeVestiario()" class="btn-game bg-slate-800 hover:bg-slate-700 border border-slate-500 text-white font-black px-4 py-2.5 rounded-2xl text-xs sm:text-sm">
+                ⬅️ Voltar ao Lobby
+            </button>
+        </div>
+
+        <!-- Conteúdo Principal -->
+        <div class="flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-10 max-w-5xl w-full mx-auto my-auto">
+            <!-- Palco do Boneco -->
+            <div class="flex flex-col items-center justify-center bg-gradient-to-b from-purple-900/35 via-slate-900/80 to-slate-950 border-2 border-purple-400/40 rounded-3xl p-6 w-full max-w-xs shadow-2xl">
+                <svg id="vestiario-avatar-svg" viewBox="0 0 180 210" class="w-44 h-52 sm:w-52 sm:h-60 animate-float drop-shadow-[0_14px_24px_rgba(0,0,0,0.7)]">
+                    <ellipse cx="90" cy="198" rx="44" ry="8" fill="rgba(0,0,0,0.5)" />
+                    <!-- Mochila -->
+                    <g id="v-backpack" opacity="0">
+                        <rect x="40" y="88" width="22" height="36" rx="7" fill="#334155" stroke="#0f172a" stroke-width="2" />
+                        <rect x="118" y="88" width="22" height="36" rx="7" fill="#334155" stroke="#0f172a" stroke-width="2" />
+                    </g>
+                    <path id="v-horn-left" d="M66 56 C44 48, 34 25, 44 10 C50 22, 58 34, 74 48 Z" fill="#f59e0b" stroke="#fef08a" stroke-width="2" />
+                    <path id="v-horn-right" d="M114 56 C136 48, 146 25, 136 10 C130 22, 122 34, 106 48 Z" fill="#f59e0b" stroke="#fef08a" stroke-width="2" />
+                    <path id="v-pants-left" d="M64 128 L86 128 L82 184 L58 184 Z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="2" />
+                    <path d="M66 142 L83 142 L81 153 L64 153 Z" fill="#ffffff" opacity="0.85" />
+                    <path id="v-pants-right" d="M94 128 L116 128 L122 184 L98 184 Z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="2" />
+                    <path d="M97 142 L114 142 L116 153 L99 153 Z" fill="#ffffff" opacity="0.85" />
+                    <rect id="v-shoe-left" x="54" y="180" width="30" height="12" rx="6" fill="#f8fafc" stroke="#0284c7" stroke-width="2" />
+                    <rect id="v-shoe-right" x="96" y="180" width="30" height="12" rx="6" fill="#f8fafc" stroke="#0284c7" stroke-width="2" />
+                    <rect id="v-shirt" x="58" y="88" width="64" height="46" rx="14" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5" />
+                    <rect x="60" y="124" width="60" height="9" rx="3" fill="#0f172a" />
+                    <rect x="83" y="123" width="14" height="11" rx="2" fill="#facc15" />
+                    <path d="M58 96 L38 124 L48 131 L62 110 Z" fill="#f1c27d" stroke="#0f172a" stroke-width="2" />
+                    <path d="M122 96 L142 124 L132 131 L118 110 Z" fill="#f1c27d" stroke="#0f172a" stroke-width="2" />
+                    <circle cx="90" cy="67" r="27" fill="#f1c27d" stroke="#0f172a" stroke-width="2.5" />
+                    <!-- Pintura Facial -->
+                    <g id="v-facepaint"></g>
+                    <path id="v-hair" d="M64 60 C66 38, 114 38, 116 60 C104 50, 76 50, 64 60 Z" fill="#0f172a" />
+                    <circle cx="79" cy="66" r="3.6" fill="#0f172a" />
+                    <circle cx="101" cy="66" r="3.6" fill="#0f172a" />
+                    <circle cx="80.2" cy="64.8" r="1.2" fill="#ffffff" />
+                    <circle cx="102.2" cy="64.8" r="1.2" fill="#ffffff" />
+                    <g id="v-beard">
+                        <path d="M78 79 Q90 84 102 79" fill="none" stroke="#1e1b18" stroke-width="3" stroke-linecap="round" />
+                        <path d="M83 84 Q90 96 97 84 Z" fill="#1e1b18" />
+                    </g>
+                    <path id="v-crown" d="M73 36 L78 24 L90 32 L102 24 L107 36 Z" fill="#facc15" stroke="#fef08a" stroke-width="1.5" opacity="0" />
+                </svg>
+                <div class="mt-3 text-xs font-bold text-purple-200 bg-purple-950/70 px-3 py-1 rounded-full border border-purple-400/30">
+                    Visual salvo automaticamente
+                </div>
+            </div>
+
+            <!-- Opções de Roupas -->
+            <div class="w-full max-w-md bg-slate-900/85 border border-slate-700 rounded-3xl p-4 sm:p-5 flex flex-col gap-3 shadow-2xl max-h-[68vh] overflow-y-auto">
+                <!-- Pintura Facial -->
+                <div>
+                    <div class="text-xs font-black uppercase tracking-wider text-slate-300 mb-2">🎭 Pintura Facial</div>
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <button onclick="setOutfit('facepaint', 'none')" class="py-1.5 rounded-xl border border-slate-500 bg-slate-800 text-[10px] font-black text-white">Sem</button>
+                        <button onclick="setOutfit('facepaint', 'skull')" class="py-1.5 rounded-xl border border-slate-300 bg-slate-200 text-[10px] font-black text-slate-900">Caveira</button>
+                        <button onclick="setOutfit('facepaint', 'clown')" class="py-1.5 rounded-xl border border-red-300 bg-red-600 text-[10px] font-black text-white">Palhaço</button>
+                        <button onclick="setOutfit('facepaint', 'ninja')" class="py-1.5 rounded-xl border border-cyan-300 bg-slate-950 text-[10px] font-black text-cyan-300">Ninja</button>
+                        <button onclick="setOutfit('facepaint', 'fire')" class="py-1.5 rounded-xl border border-amber-300 bg-orange-600 text-[10px] font-black text-white">Fogo</button>
+                    </div>
+                </div>
+
+                <!-- Cabelos -->
+                <div>
+                    <div class="text-xs font-black uppercase tracking-wider text-slate-300 mb-2">💇 Cabelo</div>
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <button onclick="setOutfit('hair', '#0f172a')" class="py-1.5 rounded-xl border border-slate-500 bg-slate-950 text-[10px] font-black text-white">Preto</button>
+                        <button onclick="setOutfit('hair', '#f8fafc')" class="py-1.5 rounded-xl border border-slate-300 bg-slate-100 text-[10px] font-black text-slate-900">Branco</button>
+                        <button onclick="setOutfit('hair', '#dc2626')" class="py-1.5 rounded-xl border border-red-300 bg-red-600 text-[10px] font-black text-white">Cobra</button>
+                        <button onclick="setOutfit('hair', '#38bdf8')" class="py-1.5 rounded-xl border border-cyan-200 bg-sky-500 text-[10px] font-black text-slate-950">Gelo</button>
+                        <button onclick="setOutfit('hair', '#eab308')" class="py-1.5 rounded-xl border border-yellow-200 bg-yellow-500 text-[10px] font-black text-slate-950">Ouro</button>
+                    </div>
+                </div>
+
+                <!-- Camisas -->
+                <div>
+                    <div class="text-xs font-black uppercase tracking-wider text-slate-300 mb-2">👕 Camisa</div>
+                    <div class="grid grid-cols-5 gap-2">
+                        <button onclick="setOutfit('shirt', '#1e293b')" class="h-10 rounded-xl border-2 border-slate-400 bg-slate-800 hover:scale-105 transition" title="Preta"></button>
+                        <button onclick="setOutfit('shirt', '#0284c7')" class="h-10 rounded-xl border-2 border-sky-200 bg-sky-600 hover:scale-105 transition" title="Azul"></button>
+                        <button onclick="setOutfit('shirt', '#dc2626')" class="h-10 rounded-xl border-2 border-red-200 bg-red-600 hover:scale-105 transition" title="Cobra Vermelha"></button>
+                        <button onclick="setOutfit('shirt', '#7e22ce')" class="h-10 rounded-xl border-2 border-purple-200 bg-purple-700 hover:scale-105 transition" title="Elite Roxa"></button>
+                        <button onclick="setOutfit('shirt', '#ca8a04')" class="h-10 rounded-xl border-2 border-yellow-200 bg-yellow-600 hover:scale-105 transition" title="Dourada"></button>
+                    </div>
+                </div>
+
+                <!-- Sapatos / Tênis -->
+                <div>
+                    <div class="text-xs font-black uppercase tracking-wider text-slate-300 mb-2">👟 Sapatos / Tênis</div>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button onclick="setOutfit('shoes', '#f8fafc')" class="py-1.5 rounded-xl border-2 border-sky-300 bg-slate-100 text-[11px] font-black text-slate-900">Branco</button>
+                        <button onclick="setOutfit('shoes', '#ef4444')" class="py-1.5 rounded-xl border-2 border-red-200 bg-red-600 text-[11px] font-black text-white">Cobra</button>
+                        <button onclick="setOutfit('shoes', '#111827')" class="py-1.5 rounded-xl border-2 border-amber-400 bg-slate-950 text-[11px] font-black text-amber-300">Preto</button>
+                        <button onclick="setOutfit('shoes', '#0ea5e9')" class="py-1.5 rounded-xl border-2 border-cyan-200 bg-sky-500 text-[11px] font-black text-white">Neon</button>
+                    </div>
+                </div>
+
+                <!-- Mochilas -->
+                <div>
+                    <div class="text-xs font-black uppercase tracking-wider text-slate-300 mb-2">🎒 Mochila</div>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button onclick="setOutfit('backpack', 'none')" class="py-1.5 rounded-xl border border-slate-500 bg-slate-800 text-[11px] font-black text-white">Sem</button>
+                        <button onclick="setOutfit('backpack', '#3f6212')" class="py-1.5 rounded-xl border border-lime-300 bg-lime-800 text-[11px] font-black text-white">Militar</button>
+                        <button onclick="setOutfit('backpack', '#dc2626')" class="py-1.5 rounded-xl border border-orange-300 bg-red-600 text-[11px] font-black text-white">Fogo</button>
+                        <button onclick="setOutfit('backpack', '#eab308')" class="py-1.5 rounded-xl border border-yellow-200 bg-yellow-500 text-[11px] font-black text-slate-950">Ouro</button>
+                    </div>
+                </div>
+
+                <!-- Acessórios -->
+                <div>
+                    <div class="text-xs font-black uppercase tracking-wider text-slate-300 mb-2">✨ Acessórios</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="toggle-beard" onclick="toggleOutfitPart('beard')" class="py-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/20 text-xs font-black text-amber-200">
+                            🧔 Barbinha: ON
+                        </button>
+                        <button id="toggle-crown" onclick="toggleOutfitPart('crown')" class="py-2.5 rounded-xl border-2 border-slate-600 bg-slate-800 text-xs font-black text-slate-300">
+                            👑 Coroa: OFF
+                        </button>
+                    </div>
+                </div>
+
+                <button onclick="closeVestiario()" class="btn-game mt-1 w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black py-3 rounded-2xl border border-purple-300/60">
+                    ✅ SALVAR &amp; EQUIPAR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CENÁRIO DO COFRE DE ARMAS ==================== -->
+    <div id="cofre-screen" class="hidden lobby-bg fixed inset-0 z-50 flex flex-col p-4 sm:p-6 overflow-y-auto">
+        <div class="flex items-center justify-between max-w-4xl w-full mx-auto mb-4">
+            <div>
+                <h2 class="text-2xl sm:text-3xl font-black text-amber-300 flex items-center gap-2">
+                    <span>🔫</span> Cofre de Armas
+                </h2>
+                <p class="text-xs text-slate-400">Escolha sua arma favorita para começar a partida</p>
+            </div>
+            <button onclick="closeCofre()" class="btn-game bg-slate-800 hover:bg-slate-700 border border-slate-500 text-white font-black px-4 py-2.5 rounded-2xl text-xs sm:text-sm">
+                ⬅️ Voltar ao Lobby
+            </button>
+        </div>
+
+        <div id="cofre-weapons-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-w-4xl w-full mx-auto my-auto"></div>
+    </div>
+
+    <script>
+        // ==================== CONFIGURAÇÕES & DADOS ====================
+        const STORAGE_KEY_RANK = 'ff_corninho_rank_v1';
+        const STORAGE_KEY_RANK_BACKUP = 'ff_corninho_rank_backup_v1';
+        const STORAGE_KEY_SAVE = 'ff_corninho_save_v1';
+        const STORAGE_KEY_CLASS = 'ff_corninho_class_v1';
+        const STORAGE_KEY_OUTFIT = 'ff_corninho_outfit_v1';
+
+        const WORLD_SIZE = 1800;
+
+        const RANKS = [
+            { name: 'Bronze', icon: '🥉', min: 0, max: 100, scale: 0.9 },
+            { name: 'Prata', icon: '🥈', min: 100, max: 220, scale: 1.0 },
+            { name: 'Ouro', icon: '🥇', min: 220, max: 360, scale: 1.1 },
+            { name: 'Platina', icon: '💠', min: 360, max: 520, scale: 1.2 },
+            { name: 'Diamante', icon: '💎', min: 520, max: 700, scale: 1.32 },
+            { name: 'Mestre 1', icon: '🔥', min: 700, max: 900, scale: 1.45 },
+            { name: 'Mestre 2', icon: '🔥', min: 900, max: 1120, scale: 1.55 },
+            { name: 'Mestre 3', icon: '🔥', min: 1120, max: 1360, scale: 1.65 },
+            { name: 'Mestre de Honra', icon: '🛡️', min: 1360, max: 1620, scale: 1.78 },
+            { name: 'Elite', icon: '⚡', min: 1620, max: 1900, scale: 1.9 },
+            { name: 'Elite de Honra', icon: '⚜️', min: 1900, max: 2200, scale: 2.02 },
+            { name: 'Desafiante', icon: '🏆', min: 2200, max: 2600, scale: 2.15 },
+            { name: 'Top Global', icon: '👑', min: 2600, max: 99999, scale: 2.3 }
+        ];
+
+        const CLASSES = {
+            raiz: { name: 'Corninho Raiz', emoji: '🤠', hp: 100, armor: 20, speed: 235, weaponIdx: 0, desc: 'Equilibrado e rápido com a MP40 Cobra.' },
+            ostentacao: { name: 'Ostentação', emoji: '😎', hp: 120, armor: 40, speed: 220, weaponIdx: 1, desc: 'Mais vida, colete reforçado e MP5 precisa.' },
+            rei: { name: 'Rei do Chifre', emoji: '👑', hp: 150, armor: 60, speed: 210, weaponIdx: 3, desc: 'Tanque pesado com coroa e AK-47 Dragão.' }
+        };
+
+        const BOT_NAMES = ['Blackn444', 'Nobru', 'Apelapato', 'Miguel'];
+
+        let playerOutfit = {
+            shirt: '#1e293b',
+            pants: '#0ea5e9',
+            horns: '#f59e0b',
+            hair: '#0f172a',
+            shoes: '#f8fafc',
+            backpack: 'none',
+            facepaint: 'none',
+            beard: true,
+            crown: false
+        };
+
+        const WEAPONS = [
+            { name: 'MP40 Cobra', dmg: 14, fireRate: 0.14, speed: 700, spread: 0.08, pellets: 1, color: '#ef4444' },
+            { name: 'MP5', dmg: 15, fireRate: 0.16, speed: 680, spread: 0.09, pellets: 1, color: '#38bdf8' },
+            { name: 'M1014 Escorpião', dmg: 11, fireRate: 0.58, speed: 580, spread: 0.28, pellets: 5, color: '#fb923c' },
+            { name: 'AK-47 Dragão', dmg: 26, fireRate: 0.20, speed: 740, spread: 0.06, pellets: 1, color: '#facc15' },
+            { name: 'AWM Dourada', dmg: 65, fireRate: 0.78, speed: 980, spread: 0.01, pellets: 1, color: '#fde047' }
+        ];
+
+        // ==================== ESTADO GLOBAL ====================
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let rankPoints = 0;
+        let selectedClassKey = 'raiz';
+        let gameState = 'menu'; // 'menu' | 'playing' | 'gameover'
+
+        let player = null;
+        let enemies = [];
+        let bullets = [];
+        let loots = [];
+        let trees = [];
+        let particles = [];
+        let iceWalls = [];
+        let zone = { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2, r: WORLD_SIZE * 0.65, targetR: 120, timer: 60 };
+        let camera = { x: 0, y: 0 };
+
+        let keys = {};
+        let mouse = { x: 0, y: 0, down: false };
+        let fireHeld = false;
+        let fireCooldown = 0;
+        let joyVec = { x: 0, y: 0 };
+        let lastTime = 0;
+        let saveTimer = 0;
+
+        // ==================== ÁUDIO SIMPLES (Web Audio API) ====================
+        let audioCtx = null;
+        function playSound(freq, type = 'sine', dur = 0.08, vol = 0.05) {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + dur);
+            } catch (e) {}
+        }
+
+        // ==================== SALVAMENTO & PATENTE ====================
+        function getRankInfo(pts = rankPoints) {
+            for (let i = RANKS.length - 1; i >= 0; i--) {
+                if (pts >= RANKS[i].min) return { ...RANKS[i], index: i };
+            }
+            return { ...RANKS[0], index: 0 };
+        }
+
+        function saveRankState() {
+            const safePts = Math.max(0, Math.floor(Number(rankPoints) || 0));
+            const payload = JSON.stringify({
+                points: safePts,
+                classKey: selectedClassKey,
+                updatedAt: Date.now()
+            });
+
+            // 1) localStorage (principal + backup)
+            try {
+                localStorage.setItem(STORAGE_KEY_RANK, String(safePts));
+                localStorage.setItem(STORAGE_KEY_RANK_BACKUP, payload);
+                localStorage.setItem(STORAGE_KEY_CLASS, selectedClassKey);
+            } catch (e) {}
+
+            // 2) Cookie (funciona mesmo em alguns contextos restritos)
+            try {
+                document.cookie = `${STORAGE_KEY_RANK}=${safePts}; max-age=31536000; path=/; SameSite=Lax`;
+                document.cookie = `${STORAGE_KEY_CLASS}=${encodeURIComponent(selectedClassKey)}; max-age=31536000; path=/; SameSite=Lax`;
+            } catch (e) {}
+
+            // 3) window.name (fallback para previews/iframes)
+            try {
+                window.name = `FF_CORNINHO_RANK:${payload}`;
+            } catch (e) {}
+
+            // 4) Hash da URL (persiste mesmo em reload no mesmo link)
+            try {
+                const newHash = `#rank=${safePts}&cls=${encodeURIComponent(selectedClassKey)}`;
+                if (window.location.hash !== newHash) {
+                    history.replaceState(null, '', newHash);
+                }
+            } catch (e) {}
+        }
+
+        // ==================== VESTIÁRIO & ROUPAS ====================
+        function saveOutfit() {
+            try {
+                localStorage.setItem(STORAGE_KEY_OUTFIT, JSON.stringify(playerOutfit));
+            } catch (e) {}
+        }
+
+        function loadOutfit() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_OUTFIT);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        playerOutfit = { ...playerOutfit, ...parsed };
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function openVestiario() {
+            const lobby = document.getElementById('lobby-screen');
+            const vest = document.getElementById('vestiario-screen');
+            if (lobby) lobby.classList.add('hidden');
+            if (vest) vest.classList.remove('hidden');
+            applyOutfitToSVGs();
+            playSound(520, 'triangle', 0.08, 0.06);
+        }
+
+        function closeVestiario() {
+            const vest = document.getElementById('vestiario-screen');
+            const lobby = document.getElementById('lobby-screen');
+            if (vest) vest.classList.add('hidden');
+            if (lobby) lobby.classList.remove('hidden');
+            saveOutfit();
+            applyOutfitToSVGs();
+            playSound(440, 'triangle', 0.08, 0.06);
+        }
+
+        function setOutfit(part, value) {
+            playerOutfit[part] = value;
+            saveOutfit();
+            applyOutfitToSVGs();
+            playSound(600, 'sine', 0.06, 0.05);
+        }
+
+        function toggleOutfitPart(part) {
+            playerOutfit[part] = !playerOutfit[part];
+            saveOutfit();
+            applyOutfitToSVGs();
+            playSound(560, 'sine', 0.06, 0.05);
+        }
+
+        // ==================== COFRE DE ARMAS ====================
+        let selectedWeaponIdx = null;
+
+        function openCofre() {
+            const lobby = document.getElementById('lobby-screen');
+            const cofre = document.getElementById('cofre-screen');
+            if (lobby) lobby.classList.add('hidden');
+            if (cofre) cofre.classList.remove('hidden');
+            renderCofreWeapons();
+            playSound(500, 'triangle', 0.08, 0.06);
+        }
+
+        function closeCofre() {
+            const cofre = document.getElementById('cofre-screen');
+            const lobby = document.getElementById('lobby-screen');
+            if (cofre) cofre.classList.add('hidden');
+            if (lobby) lobby.classList.remove('hidden');
+            playSound(420, 'triangle', 0.08, 0.06);
+        }
+
+        function equipCofreWeapon(idx) {
+            selectedWeaponIdx = idx;
+            renderCofreWeapons();
+            playSound(640, 'sine', 0.08, 0.06);
+            showToast(`🔫 Arma equipada no Cofre: ${WEAPONS[idx].name}!`, 'bg-amber-900/95 text-amber-200 border-amber-400');
+        }
+
+        function renderCofreWeapons() {
+            const grid = document.getElementById('cofre-weapons-grid');
+            if (!grid) return;
+            const activeIdx = selectedWeaponIdx !== null ? selectedWeaponIdx : CLASSES[selectedClassKey].weaponIdx;
+            grid.innerHTML = WEAPONS.map((w, idx) => {
+                const isEquipped = idx === activeIdx;
+                const dps = Math.round((w.dmg * w.pellets) / w.fireRate);
+                return `
+                    <div class="bg-slate-900/90 border-2 ${isEquipped ? 'border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.3)]' : 'border-slate-700'} rounded-3xl p-4 flex flex-col gap-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-lg font-black" style="color:${w.color}">${w.name}</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full ${isEquipped ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50' : 'bg-slate-800 text-slate-400'}">
+                                ${isEquipped ? 'EQUIPADA' : 'DISPONÍVEL'}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 text-center text-[11px] bg-slate-800/70 rounded-2xl p-2">
+                            <div><div class="text-slate-400">Dano</div><div class="font-black text-white">${w.dmg}${w.pellets > 1 ? 'x' + w.pellets : ''}</div></div>
+                            <div><div class="text-slate-400">Cadência</div><div class="font-black text-white">${(1 / w.fireRate).toFixed(1)}/s</div></div>
+                            <div><div class="text-slate-400">DPS</div><div class="font-black text-amber-300">${dps}</div></div>
+                        </div>
+                        <button onclick="equipCofreWeapon(${idx})" class="btn-game mt-1 w-full ${isEquipped ? 'bg-amber-500 text-slate-950' : 'bg-slate-700 hover:bg-slate-600 text-white'} font-black py-2 rounded-2xl text-xs">
+                            ${isEquipped ? '✅ Equipada' : 'Equipar Arma'}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getFacePaintSVG(type) {
+            if (type === 'skull') {
+                return `
+                    <ellipse cx="79" cy="66" rx="7" ry="6" fill="#0f172a" opacity="0.85" />
+                    <ellipse cx="101" cy="66" rx="7" ry="6" fill="#0f172a" opacity="0.85" />
+                    <path d="M84 78 L96 78 M86 75 L86 81 M90 75 L90 81 M94 75 L94 81" stroke="#0f172a" stroke-width="2" />
+                `;
+            }
+            if (type === 'clown') {
+                return `
+                    <circle cx="90" cy="74" r="4.5" fill="#dc2626" />
+                    <path d="M72 78 Q90 88 108 78" fill="none" stroke="#dc2626" stroke-width="3" stroke-linecap="round" />
+                    <path d="M79 56 L79 74" stroke="#dc2626" stroke-width="2" />
+                    <path d="M101 56 L101 74" stroke="#dc2626" stroke-width="2" />
+                `;
+            }
+            if (type === 'ninja') {
+                return `
+                    <rect x="65" y="61" width="50" height="10" rx="4" fill="#0f172a" opacity="0.85" />
+                    <rect x="66" y="75" width="48" height="16" rx="6" fill="#020617" opacity="0.88" />
+                `;
+            }
+            if (type === 'fire') {
+                return `
+                    <path d="M68 68 L77 62 L75 74 Z" fill="#ef4444" opacity="0.9" />
+                    <path d="M112 68 L103 62 L105 74 Z" fill="#ef4444" opacity="0.9" />
+                    <path d="M85 52 Q90 44 95 52 Z" fill="#f97316" />
+                `;
+            }
+            return '';
+        }
+
+        function applyOutfitToSVGs() {
+            const faceSVG = getFacePaintSVG(playerOutfit.facepaint);
+            const hasBag = playerOutfit.backpack && playerOutfit.backpack !== 'none';
+
+            // Lobby SVG
+            const lShirt = document.getElementById('svg-shirt');
+            const lCrown = document.getElementById('svg-crown');
+            const lHornL = document.getElementById('svg-horn-left');
+            const lHornR = document.getElementById('svg-horn-right');
+            const lHair = document.getElementById('svg-hair');
+            const lShoeL = document.getElementById('svg-shoe-left');
+            const lShoeR = document.getElementById('svg-shoe-right');
+            const lBeard = document.getElementById('svg-beard');
+            const lFace = document.getElementById('svg-facepaint');
+            const lBag = document.getElementById('svg-backpack');
+
+            if (lShirt) lShirt.setAttribute('fill', playerOutfit.shirt);
+            if (lCrown) lCrown.setAttribute('opacity', playerOutfit.crown ? '1' : '0');
+            if (lHornL) lHornL.setAttribute('fill', playerOutfit.horns);
+            if (lHornR) lHornR.setAttribute('fill', playerOutfit.horns);
+            if (lHair) lHair.setAttribute('fill', playerOutfit.hair);
+            if (lShoeL) lShoeL.setAttribute('fill', playerOutfit.shoes);
+            if (lShoeR) lShoeR.setAttribute('fill', playerOutfit.shoes);
+            if (lBeard) lBeard.style.display = playerOutfit.beard ? '' : 'none';
+            if (lFace) lFace.innerHTML = faceSVG;
+            if (lBag) {
+                lBag.setAttribute('opacity', hasBag ? '1' : '0');
+                lBag.querySelectorAll('rect').forEach(r => r.setAttribute('fill', hasBag ? playerOutfit.backpack : '#334155'));
+            }
+
+            // Vestiário SVG
+            const vShirt = document.getElementById('v-shirt');
+            const vPantsL = document.getElementById('v-pants-left');
+            const vPantsR = document.getElementById('v-pants-right');
+            const vHornL = document.getElementById('v-horn-left');
+            const vHornR = document.getElementById('v-horn-right');
+            const vHair = document.getElementById('v-hair');
+            const vShoeL = document.getElementById('v-shoe-left');
+            const vShoeR = document.getElementById('v-shoe-right');
+            const vBeard = document.getElementById('v-beard');
+            const vCrown = document.getElementById('v-crown');
+            const vFace = document.getElementById('v-facepaint');
+            const vBag = document.getElementById('v-backpack');
+
+            if (vShirt) vShirt.setAttribute('fill', playerOutfit.shirt);
+            if (vPantsL) vPantsL.setAttribute('fill', playerOutfit.pants);
+            if (vPantsR) vPantsR.setAttribute('fill', playerOutfit.pants);
+            if (vHornL) vHornL.setAttribute('fill', playerOutfit.horns);
+            if (vHornR) vHornR.setAttribute('fill', playerOutfit.horns);
+            if (vHair) vHair.setAttribute('fill', playerOutfit.hair);
+            if (vShoeL) vShoeL.setAttribute('fill', playerOutfit.shoes);
+            if (vShoeR) vShoeR.setAttribute('fill', playerOutfit.shoes);
+            if (vBeard) vBeard.style.display = playerOutfit.beard ? '' : 'none';
+            if (vCrown) vCrown.setAttribute('opacity', playerOutfit.crown ? '1' : '0');
+            if (vFace) vFace.innerHTML = faceSVG;
+            if (vBag) {
+                vBag.setAttribute('opacity', hasBag ? '1' : '0');
+                vBag.querySelectorAll('rect').forEach(r => r.setAttribute('fill', hasBag ? playerOutfit.backpack : '#334155'));
+            }
+
+            // Botões de toggle
+            const bBeard = document.getElementById('toggle-beard');
+            const bCrown = document.getElementById('toggle-crown');
+            if (bBeard) {
+                bBeard.textContent = playerOutfit.beard ? '🧔 Barbinha: ON' : '🧔 Barbinha: OFF';
+                bBeard.className = playerOutfit.beard
+                    ? 'py-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/20 text-xs font-black text-amber-200'
+                    : 'py-2.5 rounded-xl border-2 border-slate-600 bg-slate-800 text-xs font-black text-slate-300';
+            }
+            if (bCrown) {
+                bCrown.textContent = playerOutfit.crown ? '👑 Coroa: ON' : '👑 Coroa: OFF';
+                bCrown.className = playerOutfit.crown
+                    ? 'py-2.5 rounded-xl border-2 border-yellow-400 bg-yellow-500/20 text-xs font-black text-yellow-200'
+                    : 'py-2.5 rounded-xl border-2 border-slate-600 bg-slate-800 text-xs font-black text-slate-300';
+            }
+        }
+
+        function openRankBackupModal() {
+            const modal = document.getElementById('rank-backup-modal');
+            const out = document.getElementById('rank-code-out');
+            if (out) out.value = `CORNINHO-${rankPoints}`;
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeRankBackupModal() {
+            const modal = document.getElementById('rank-backup-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function copyRankCode() {
+            const out = document.getElementById('rank-code-out');
+            if (!out) return;
+            out.select();
+            document.execCommand('copy');
+            showToast('📋 Código de patente copiado!', 'bg-sky-900/95 text-sky-200 border-sky-400');
+        }
+
+        function restoreRankCode() {
+            const inp = document.getElementById('rank-code-in');
+            if (!inp) return;
+            const val = inp.value.trim().toUpperCase();
+            const match = val.match(/(\d+)/);
+            if (!match) {
+                showToast('Código inválido!', 'bg-red-900/95 text-red-200 border-red-400');
+                return;
+            }
+            const pts = Math.max(0, parseInt(match[1], 10));
+            rankPoints = pts;
+            saveRankState();
+            updateLobbyUI();
+            closeRankBackupModal();
+            const r = getRankInfo(rankPoints);
+            showToast(`✅ Patente restaurada: ${r.icon} ${r.name} (${rankPoints} pts)!`, 'bg-emerald-900/95 text-emerald-200 border-emerald-400');
+        }
+
+        function getCookieValue(name) {
+            try {
+                const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+                return match ? decodeURIComponent(match[1]) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function loadRankState() {
+            let loadedPts = 0;
+
+            // 1) localStorage principal
+            try {
+                const savedPts = localStorage.getItem(STORAGE_KEY_RANK);
+                if (savedPts !== null && !isNaN(parseInt(savedPts, 10))) {
+                    loadedPts = Math.max(loadedPts, parseInt(savedPts, 10));
+                }
+                const savedCls = localStorage.getItem(STORAGE_KEY_CLASS);
+                if (savedCls && CLASSES[savedCls]) {
+                    selectedClassKey = savedCls;
+                }
+            } catch (e) {}
+
+            // 2) localStorage backup
+            try {
+                const backupRaw = localStorage.getItem(STORAGE_KEY_RANK_BACKUP);
+                if (backupRaw) {
+                    const backup = JSON.parse(backupRaw);
+                    if (backup && typeof backup.points === 'number' && !isNaN(backup.points)) {
+                        loadedPts = Math.max(loadedPts, Math.floor(backup.points));
+                    }
+                    if (backup && backup.classKey && CLASSES[backup.classKey]) {
+                        selectedClassKey = backup.classKey;
+                    }
+                }
+            } catch (e) {}
+
+            // 3) Cookie
+            const cookiePts = getCookieValue(STORAGE_KEY_RANK);
+            if (cookiePts !== null && !isNaN(parseInt(cookiePts, 10))) {
+                loadedPts = Math.max(loadedPts, parseInt(cookiePts, 10));
+            }
+            const cookieCls = getCookieValue(STORAGE_KEY_CLASS);
+            if (cookieCls && CLASSES[cookieCls]) {
+                selectedClassKey = cookieCls;
+            }
+
+            // 4) window.name (fallback para iframes)
+            try {
+                if (window.name && window.name.startsWith('FF_CORNINHO_RANK:')) {
+                    const data = JSON.parse(window.name.replace('FF_CORNINHO_RANK:', ''));
+                    if (data && typeof data.points === 'number' && !isNaN(data.points)) {
+                        loadedPts = Math.max(loadedPts, Math.floor(data.points));
+                    }
+                    if (data && data.classKey && CLASSES[data.classKey]) {
+                        selectedClassKey = data.classKey;
+                    }
+                }
+            } catch (e) {}
+
+            // 5) Hash da URL (#rank=...)
+            try {
+                if (window.location.hash) {
+                    const mPts = window.location.hash.match(/rank=(\d+)/);
+                    if (mPts) loadedPts = Math.max(loadedPts, parseInt(mPts[1], 10));
+                    const mCls = window.location.hash.match(/cls=([a-z]+)/i);
+                    if (mCls && CLASSES[mCls[1]]) selectedClassKey = mCls[1];
+                }
+            } catch (e) {}
+
+            rankPoints = Math.max(0, loadedPts);
+            updateLobbyUI();
+        }
+
+        function saveMatchState() {
+            if (gameState !== 'playing' || !player) return;
+            try {
+                const payload = {
+                    player,
+                    enemies,
+                    loots,
+                    zone,
+                    selectedClassKey
+                };
+                localStorage.setItem(STORAGE_KEY_SAVE, JSON.stringify(payload));
+            } catch (e) {}
+        }
+
+        function clearSavedMatch() {
+            try {
+                localStorage.removeItem(STORAGE_KEY_SAVE);
+            } catch (e) {}
+        }
+
+        function hasSavedMatch() {
+            try {
+                return !!localStorage.getItem(STORAGE_KEY_SAVE);
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // ==================== INTERFACE DO LOBBY ====================
+        function selectClass(key) {
+            if (!CLASSES[key]) return;
+            selectedClassKey = key;
+            saveRankState();
+            updateLobbyUI();
+            playSound(440, 'triangle', 0.06, 0.05);
+        }
+
+        function updateLobbyUI() {
+            const cls = CLASSES[selectedClassKey];
+            const shirtEl = document.getElementById('svg-shirt');
+            const crownEl = document.getElementById('svg-crown');
+            if (shirtEl) {
+                shirtEl.setAttribute('fill', selectedClassKey === 'ostentacao' ? '#0284c7' : selectedClassKey === 'rei' ? '#7c2d12' : '#1e293b');
+            }
+            if (crownEl) {
+                crownEl.setAttribute('opacity', selectedClassKey === 'rei' ? '1' : '0');
+            }
+            document.getElementById('lobby-class-badge').textContent = cls.name;
+            document.getElementById('lobby-class-desc').textContent = cls.desc;
+
+            ['raiz', 'ostentacao', 'rei'].forEach(k => {
+                const el = document.getElementById('cls-' + k);
+                if (!el) return;
+                if (k === selectedClassKey) {
+                    el.className = 'class-btn text-left p-3 rounded-2xl border-2 border-amber-400 bg-amber-500/15 flex items-center gap-3 transition';
+                } else {
+                    el.className = 'class-btn text-left p-3 rounded-2xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 flex items-center gap-3 transition';
+                }
+            });
+
+            const rank = getRankInfo(rankPoints);
+            document.getElementById('lobby-rank-icon').textContent = rank.icon;
+            document.getElementById('lobby-rank-name').textContent = rank.name;
+            document.getElementById('lobby-rank-pts').textContent = `${rankPoints} pts`;
+            const pct = rank.index === RANKS.length - 1 ? 100 : ((rankPoints - rank.min) / (rank.max - rank.min)) * 100;
+            document.getElementById('lobby-rank-bar').style.width = `${Math.min(100, Math.max(0, pct))}%`;
+
+            const btnCont = document.getElementById('btn-continue');
+            if (hasSavedMatch()) btnCont.classList.remove('hidden');
+            else btnCont.classList.add('hidden');
+        }
+
+        function showToast(msg, cls = 'bg-slate-900/95 text-amber-300 border-amber-400/60') {
+            const cont = document.getElementById('toast-container');
+            const div = document.createElement('div');
+            div.className = `px-4 py-2 rounded-2xl border text-xs sm:text-sm font-bold shadow-xl transition-all duration-300 ${cls}`;
+            div.textContent = msg;
+            cont.appendChild(div);
+            setTimeout(() => {
+                div.style.opacity = '0';
+                setTimeout(() => div.remove(), 300);
+            }, 2200);
+        }
+
+        // ==================== INÍCIO E NAVEGAÇÃO ====================
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function generateTrees() {
+            trees = [];
+            for (let i = 0; i < 42; i++) {
+                trees.push({
+                    x: 120 + Math.random() * (WORLD_SIZE - 240),
+                    y: 120 + Math.random() * (WORLD_SIZE - 240),
+                    r: 26 + Math.random() * 16
+                });
+            }
+        }
+
+        function startNewGame() {
+            clearSavedMatch();
+            const cls = CLASSES[selectedClassKey];
+            const rank = getRankInfo(rankPoints);
+
+            player = {
+                x: WORLD_SIZE / 2,
+                y: WORLD_SIZE / 2,
+                r: 20,
+                hp: cls.hp,
+                maxHp: cls.hp,
+                armor: cls.armor,
+                speed: cls.speed,
+                level: 1,
+                xp: 0,
+                nextXp: 100,
+                kills: 0,
+                kits: 1,
+                iceWalls: 2,
+                weaponIdx: selectedWeaponIdx !== null ? selectedWeaponIdx : cls.weaponIdx,
+                unlockedWeapons: [selectedWeaponIdx !== null ? selectedWeaponIdx : cls.weaponIdx],
+                emoji: cls.emoji,
+                angle: 0,
+                dashCooldown: 0,
+                dashTimer: 0,
+                hornSize: 1
+            };
+
+            enemies = [];
+            const botCount = 9;
+            for (let i = 0; i < botCount; i++) {
+                const isBoss = i === botCount - 1;
+                const ang = (Math.PI * 2 / botCount) * i + Math.random() * 0.4;
+                const dist = 380 + Math.random() * 520;
+                const baseHp = isBoss ? 150 : 70;
+                enemies.push({
+                    x: Math.max(80, Math.min(WORLD_SIZE - 80, WORLD_SIZE / 2 + Math.cos(ang) * dist)),
+                    y: Math.max(80, Math.min(WORLD_SIZE - 80, WORLD_SIZE / 2 + Math.sin(ang) * dist)),
+                    r: isBoss ? 26 : 19,
+                    hp: Math.round(baseHp * rank.scale),
+                    maxHp: Math.round(baseHp * rank.scale),
+                    speed: (isBoss ? 120 : 108) * (1 + (rank.index * 0.04)),
+                    dmg: Math.round((isBoss ? 26 : 22) * (1 + (rank.index * 0.1))),
+                    fireRate: Math.max(0.85, (isBoss ? 1.25 : 1.75) - rank.index * 0.08),
+                    cooldown: 1.0 + Math.random(),
+                    name: isBoss ? '👑 Ricardão Supremo' : BOT_NAMES[i % BOT_NAMES.length],
+                    emoji: isBoss ? '😈' : '🤡',
+                    isBoss,
+                    strafeDir: Math.random() < 0.5 ? 1 : -1,
+                    strafeTimer: 1.5
+                });
+            }
+
+            loots = [];
+            for (let i = 0; i < 24; i++) {
+                const types = ['weapon', 'medkit', 'armor', 'horn', 'ice'];
+                const t = types[i % types.length];
+                loots.push({
+                    x: 150 + Math.random() * (WORLD_SIZE - 300),
+                    y: 150 + Math.random() * (WORLD_SIZE - 300),
+                    type: t,
+                    r: 16
+                });
+            }
+
+            bullets = [];
+            particles = [];
+            iceWalls = [];
+            zone = { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2, r: WORLD_SIZE * 0.62, targetR: 130, timer: 60 };
+            generateTrees();
+
+            enterGameScreen();
+            showToast(`Partida iniciada (${rank.icon} ${rank.name})!`);
+        }
+
+        function continueSavedGame() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_SAVE);
+                if (!raw) return startNewGame();
+                const data = JSON.parse(raw);
+                player = data.player;
+                enemies = data.enemies || [];
+                loots = data.loots || [];
+                zone = data.zone || { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2, r: WORLD_SIZE * 0.62, targetR: 130, timer: 60 };
+                if (data.selectedClassKey && CLASSES[data.selectedClassKey]) selectedClassKey = data.selectedClassKey;
+                bullets = [];
+                particles = [];
+                generateTrees();
+                enterGameScreen();
+                showToast('▶️ Partida carregada!', 'bg-emerald-900/95 text-emerald-200 border-emerald-400');
+            } catch (e) {
+                startNewGame();
+            }
+        }
+
+        function enterGameScreen() {
+            resizeCanvas();
+            gameState = 'playing';
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            updateHUD();
+            lastTime = performance.now();
+        }
+
+        function returnToMenu() {
+            if (gameState === 'playing') {
+                saveMatchState();
+            }
+            saveRankState();
+            gameState = 'menu';
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.remove('hidden');
+            updateLobbyUI();
+        }
+
+        function endGame(victory) {
+            gameState = 'gameover';
+            clearSavedMatch();
+
+            const prevRank = getRankInfo(rankPoints);
+            const place = victory ? 1 : enemies.length + 1;
+            let delta = player.kills * 12;
+            if (victory) delta += 60;
+            else if (place <= 3) delta += 25;
+            else if (place <= 5) delta += 10;
+            else delta -= 8;
+
+            rankPoints = Math.max(0, rankPoints + delta);
+            saveRankState();
+            const newRank = getRankInfo(rankPoints);
+
+            document.getElementById('go-emoji').textContent = victory ? '🏆' : '💀';
+            document.getElementById('go-title').textContent = victory ? 'BOOYAH DO CORNINHO!' : 'ELIMINADO!';
+            document.getElementById('go-title').className = victory ? 'text-3xl font-black text-yellow-400 mb-1' : 'text-3xl font-black text-red-400 mb-1';
+            document.getElementById('go-subtitle').textContent = victory ? 'Você amassou todos os bots!' : 'Mais sorte na próxima ranqueada!';
+            document.getElementById('go-place').textContent = `#${place}`;
+            document.getElementById('go-kills').textContent = player.kills;
+            document.getElementById('go-lvl').textContent = player.level;
+            document.getElementById('go-rank-label').textContent = `${newRank.icon} ${newRank.name} (${rankPoints} pts)`;
+            document.getElementById('go-rank-delta').textContent = delta >= 0 ? `+${delta} pts` : `${delta} pts`;
+            document.getElementById('go-rank-delta').className = delta >= 0 ? 'text-emerald-400 font-black' : 'text-red-400 font-black';
+
+            const promoEl = document.getElementById('go-rank-promo');
+            if (newRank.index > prevRank.index) promoEl.classList.remove('hidden');
+            else promoEl.classList.add('hidden');
+
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.remove('hidden');
+        }
+
+        // ==================== AÇÕES DO JOGADOR ====================
+        function useMedkit() {
+            if (gameState !== 'playing' || !player) return;
+            if (player.kits <= 0) {
+                showToast('Sem kits médicos!', 'bg-red-900/90 text-red-200 border-red-400');
+                return;
+            }
+            if (player.hp >= player.maxHp) {
+                showToast('Vida já está cheia!', 'bg-slate-800/90 text-slate-200 border-slate-500');
+                return;
+            }
+            player.kits--;
+            player.hp = Math.min(player.maxHp, player.hp + 45);
+            playSound(600, 'sine', 0.14, 0.08);
+            spawnParticles(player.x, player.y, '#34d399', 10);
+            updateHUD();
+        }
+
+        function triggerDash() {
+            if (gameState !== 'playing' || !player) return;
+            if (player.dashCooldown <= 0) {
+                player.dashTimer = 0.18;
+                player.dashCooldown = 2.0;
+                playSound(300, 'sine', 0.15, 0.08);
+                spawnParticles(player.x, player.y, '#38bdf8', 10);
+            }
+        }
+
+        function deployIceWall() {
+            if (gameState !== 'playing' || !player) return;
+            const count = player.iceWalls || 0;
+            if (count <= 0) {
+                showToast('Sem gelos! Pegue 🧊 no mapa.', 'bg-cyan-950/95 text-cyan-200 border-cyan-400');
+                return;
+            }
+            player.iceWalls = count - 1;
+            const dist = 54;
+            const wx = player.x + Math.cos(player.angle) * dist;
+            const wy = player.y + Math.sin(player.angle) * dist;
+            iceWalls.push({
+                x: wx,
+                y: wy,
+                angle: player.angle + Math.PI / 2,
+                width: 82,
+                thickness: 16,
+                hp: 140,
+                maxHp: 140,
+                life: 14
+            });
+            playSound(780, 'triangle', 0.14, 0.08);
+            spawnParticles(wx, wy, '#67e8f9', 14);
+            showToast('🧊 Gelo colocado!');
+            updateHUD();
+        }
+
+        function switchWeapon(specificIdx = null) {
+            if (gameState !== 'playing' || !player) return;
+            if (!player.unlockedWeapons || player.unlockedWeapons.length === 0) {
+                player.unlockedWeapons = [player.weaponIdx];
+            }
+            if (specificIdx !== null) {
+                if (player.unlockedWeapons.includes(specificIdx)) {
+                    player.weaponIdx = specificIdx;
+                    playSound(520, 'sine', 0.08, 0.07);
+                    showToast(`🔫 Equipou: ${WEAPONS[player.weaponIdx].name}`, 'bg-amber-900/90 text-amber-200 border-amber-400');
+                    updateHUD();
+                } else {
+                    showToast('Você ainda não desbloqueou essa arma!', 'bg-slate-900/90 text-slate-300 border-slate-500');
+                }
+                return;
+            }
+            if (player.unlockedWeapons.length <= 1) {
+                showToast('Pegue mais armas no mapa para trocar!', 'bg-slate-900/90 text-slate-300 border-slate-500');
+                return;
+            }
+            const curPos = player.unlockedWeapons.indexOf(player.weaponIdx);
+            const nextPos = (curPos + 1) % player.unlockedWeapons.length;
+            player.weaponIdx = player.unlockedWeapons[nextPos];
+            playSound(520, 'sine', 0.08, 0.07);
+            showToast(`🔄 Equipou: ${WEAPONS[player.weaponIdx].name}`, 'bg-amber-900/90 text-amber-200 border-amber-400');
+            updateHUD();
+        }
+
+        function fireWeapon() {
+            if (gameState !== 'playing' || !player || fireCooldown > 0) return;
+            const w = WEAPONS[player.weaponIdx];
+            fireCooldown = w.fireRate;
+
+            // Mira automática no inimigo mais próximo se não estiver usando o mouse no canvas
+            let aimAngle = player.angle;
+            if (enemies.length > 0 && !mouse.down) {
+                let bestDist = 420;
+                let nearest = null;
+                for (const e of enemies) {
+                    const d = Math.hypot(e.x - player.x, e.y - player.y);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        nearest = e;
+                    }
+                }
+                if (nearest) {
+                    aimAngle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+                    player.angle = aimAngle;
+                }
+            }
+
+            for (let i = 0; i < w.pellets; i++) {
+                const spread = (Math.random() - 0.5) * w.spread;
+                const a = aimAngle + spread;
+                bullets.push({
+                    x: player.x + Math.cos(a) * 24,
+                    y: player.y + Math.sin(a) * 24,
+                    vx: Math.cos(a) * w.speed,
+                    vy: Math.sin(a) * w.speed,
+                    dmg: w.dmg + (player.level - 1) * 3,
+                    owner: 'player',
+                    color: w.color,
+                    life: 1.3
+                });
+            }
+            playSound(240 + player.weaponIdx * 45, 'square', 0.05, 0.04);
+        }
+
+        function gainXP(amount) {
+            player.xp += amount;
+            while (player.xp >= player.nextXp) {
+                player.xp -= player.nextXp;
+                player.level++;
+                player.nextXp = Math.round(player.nextXp * 1.3);
+                player.maxHp += 15;
+                player.hp = player.maxHp;
+                player.hornSize += 0.15;
+                playSound(720, 'triangle', 0.2, 0.09);
+                spawnParticles(player.x, player.y, '#facc15', 16);
+                showToast(`⬆️ LEVEL UP! Nível ${player.level}!`, 'bg-amber-800/95 text-yellow-200 border-yellow-400');
+            }
+        }
+
+        function spawnParticles(x, y, color, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const s = 40 + Math.random() * 120;
+                particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, color, life: 0.35 + Math.random() * 0.2 });
+            }
+        }
+
+        function updateHUD() {
+            if (!player) return;
+            document.getElementById('hud-lvl').textContent = player.level;
+            document.getElementById('hud-weapon').textContent = WEAPONS[player.weaponIdx].name;
+            const wcEl = document.getElementById('hud-weapon-count');
+            if (wcEl) wcEl.textContent = `${(player.unlockedWeapons ? player.unlockedWeapons.length : 1)}/${WEAPONS.length}`;
+            document.getElementById('hud-hp-bar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+            document.getElementById('hud-xp-bar').style.width = `${Math.min(100, (player.xp / player.nextXp) * 100)}%`;
+            document.getElementById('hud-kills').textContent = player.kills;
+            document.getElementById('hud-alive').textContent = enemies.length + 1;
+            document.getElementById('hud-armor').textContent = Math.floor(player.armor);
+            document.getElementById('hud-kits').textContent = player.kits;
+            const iceEl = document.getElementById('hud-ice');
+            if (iceEl) iceEl.textContent = player.iceWalls || 0;
+            document.getElementById('hud-zone').textContent = `${Math.max(0, Math.ceil(zone.timer))}s`;
+        }
+
+        // ==================== LOOP PRINCIPAL ====================
+        function update(dt) {
+            if (gameState !== 'playing' || !player) return;
+
+            saveTimer += dt;
+            if (saveTimer >= 5) {
+                saveTimer = 0;
+                saveMatchState();
+            }
+
+            // Movimento do jogador
+            let mx = joyVec.x;
+            let my = joyVec.y;
+            if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+            const mag = Math.hypot(mx, my);
+            if (mag > 0) {
+                mx /= mag;
+                my /= mag;
+            }
+
+            if (player.dashCooldown > 0) player.dashCooldown -= dt;
+            const speedMult = player.dashTimer > 0 ? 2.4 : 1.0;
+            if (player.dashTimer > 0) player.dashTimer -= dt;
+
+            player.x = Math.max(player.r, Math.min(WORLD_SIZE - player.r, player.x + mx * player.speed * speedMult * dt));
+            player.y = Math.max(player.r, Math.min(WORLD_SIZE - player.r, player.y + my * player.speed * speedMult * dt));
+
+            // Mira e Tiro
+            if (fireCooldown > 0) fireCooldown -= dt;
+            if (mouse.down || fireHeld || keys['Space']) {
+                fireWeapon();
+            }
+
+            // Câmera
+            camera.x = player.x - canvas.width / 2;
+            camera.y = player.y - canvas.height / 2;
+
+            // Zona Segura
+            if (zone.timer > 0) {
+                zone.timer -= dt;
+            } else if (zone.r > zone.targetR) {
+                zone.r -= 14 * dt;
+            }
+            const distFromZone = Math.hypot(player.x - zone.x, player.y - zone.y);
+            if (distFromZone > zone.r) {
+                player.hp -= 6 * dt;
+            }
+
+            // Loot
+            for (let i = loots.length - 1; i >= 0; i--) {
+                const l = loots[i];
+                if (Math.hypot(player.x - l.x, player.y - l.y) < player.r + l.r + 6) {
+                    if (l.type === 'medkit') {
+                        player.kits++;
+                        showToast('💊 +1 Kit Médico!');
+                    } else if (l.type === 'armor') {
+                        player.armor = Math.min(100, player.armor + 35);
+                        showToast('🛡️ +35 Colete!');
+                    } else if (l.type === 'ice') {
+                        player.iceWalls = (player.iceWalls || 0) + 1;
+                        showToast('🧊 +1 Gelo!');
+                    } else if (l.type === 'weapon') {
+                        if (!player.unlockedWeapons) player.unlockedWeapons = [player.weaponIdx];
+                        let newIdx = -1;
+                        for (let wi = 0; wi < WEAPONS.length; wi++) {
+                            if (!player.unlockedWeapons.includes(wi)) {
+                                newIdx = wi;
+                                break;
+                            }
+                        }
+                        if (newIdx !== -1) {
+                            player.unlockedWeapons.push(newIdx);
+                            player.unlockedWeapons.sort((a, b) => a - b);
+                            player.weaponIdx = newIdx;
+                            showToast(`🔫 Nova arma: ${WEAPONS[newIdx].name}! (Q p/ trocar)`);
+                        } else {
+                            gainXP(35);
+                            showToast('✨ Arma repetida virou +35 XP!');
+                        }
+                    } else if (l.type === 'horn') {
+                        gainXP(50);
+                        player.hornSize += 0.08;
+                        showToast('🥇 Chifre Dourado! +50 XP');
+                    }
+                    playSound(660, 'sine', 0.09, 0.06);
+                    loots.splice(i, 1);
+                }
+            }
+
+            // Inimigos (IA escala com a patente)
+            const rankIdx = getRankInfo(rankPoints).index;
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const e = enemies[i];
+                const dx = player.x - e.x;
+                const dy = player.y - e.y;
+                const dist = Math.hypot(dx, dy) || 1;
+
+                if (dist > 180) {
+                    e.x += (dx / dist) * e.speed * dt;
+                    e.y += (dy / dist) * e.speed * dt;
+                } else if (rankIdx >= 3) {
+                    // Strafe lateral para patentes Platina+
+                    e.strafeTimer -= dt;
+                    if (e.strafeTimer <= 0) {
+                        e.strafeTimer = 1.0 + Math.random();
+                        e.strafeDir *= -1;
+                    }
+                    e.x += (-dy / dist) * e.speed * 0.6 * e.strafeDir * dt;
+                    e.y += (dx / dist) * e.speed * 0.6 * e.strafeDir * dt;
+                }
+
+                e.x = Math.max(e.r, Math.min(WORLD_SIZE - e.r, e.x));
+                e.y = Math.max(e.r, Math.min(WORLD_SIZE - e.r, e.y));
+
+                e.cooldown -= dt;
+                if (e.cooldown <= 0 && dist < 520) {
+                    e.cooldown = e.fireRate;
+                    const accuracySpread = Math.max(0.12, 0.32 - rankIdx * 0.025);
+                    const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * accuracySpread;
+                    bullets.push({
+                        x: e.x + Math.cos(ang) * (e.r + 4),
+                        y: e.y + Math.sin(ang) * (e.r + 4),
+                        vx: Math.cos(ang) * 440,
+                        vy: Math.sin(ang) * 440,
+                        dmg: e.dmg,
+                        owner: 'enemy',
+                        color: e.isBoss ? '#f59e0b' : '#f87171',
+                        life: 1.4
+                    });
+                }
+            }
+
+            // Paredes de Gelo
+            for (let i = iceWalls.length - 1; i >= 0; i--) {
+                iceWalls[i].life -= dt;
+                if (iceWalls[i].life <= 0 || iceWalls[i].hp <= 0) {
+                    spawnParticles(iceWalls[i].x, iceWalls[i].y, '#a5f3fc', 10);
+                    iceWalls.splice(i, 1);
+                }
+            }
+
+            // Projéteis
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+                b.life -= dt;
+
+                if (b.life <= 0) {
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                // Colisão com Paredes de Gelo
+                let hitIce = false;
+                for (let wIdx = iceWalls.length - 1; wIdx >= 0; wIdx--) {
+                    const w = iceWalls[wIdx];
+                    const dx = b.x - w.x;
+                    const dy = b.y - w.y;
+                    const cos = Math.cos(-w.angle);
+                    const sin = Math.sin(-w.angle);
+                    const lx = dx * cos - dy * sin;
+                    const ly = dx * sin + dy * cos;
+                    if (Math.abs(lx) < w.width / 2 + 4 && Math.abs(ly) < w.thickness / 2 + 4) {
+                        w.hp -= b.dmg;
+                        spawnParticles(b.x, b.y, '#67e8f9', 4);
+                        hitIce = true;
+                        break;
+                    }
+                }
+                if (hitIce) {
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                if (b.owner === 'player') {
+                    let hit = false;
+                    for (let j = enemies.length - 1; j >= 0; j--) {
+                        const e = enemies[j];
+                        if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + 6) {
+                            e.hp -= b.dmg;
+                            spawnParticles(b.x, b.y, '#fbbf24', 5);
+                            hit = true;
+                            if (e.hp <= 0) {
+                                player.kills++;
+                                gainXP(e.isBoss ? 120 : 55);
+                                rankPoints += e.isBoss ? 15 : 4;
+                                saveRankState();
+                                spawnParticles(e.x, e.y, '#ef4444', 14);
+                                showToast(`💀 Eliminou ${e.name}!`);
+                                enemies.splice(j, 1);
+                            }
+                            break;
+                        }
+                    }
+                    if (hit) bullets.splice(i, 1);
+                } else {
+                    if (Math.hypot(b.x - player.x, b.y - player.y) < player.r + 5) {
+                        let dmg = b.dmg;
+                        if (player.armor > 0) {
+                            const absorbed = Math.min(player.armor, dmg * 0.6);
+                            player.armor -= absorbed;
+                            dmg -= absorbed;
+                        }
+                        player.hp -= dmg;
+                        spawnParticles(b.x, b.y, '#ef4444', 5);
+                        bullets.splice(i, 1);
+                    }
+                }
+            }
+
+            // Partículas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            updateHUD();
+
+            if (player.hp <= 0) {
+                endGame(false);
+            } else if (enemies.length === 0) {
+                endGame(true);
+            }
+        }
+
+        function draw() {
+            if (gameState !== 'playing' || !player) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Grama
+            ctx.fillStyle = '#1e3a2f';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.translate(-camera.x, -camera.y);
+
+            // Grade sutil do mapa
+            ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= WORLD_SIZE; x += 100) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD_SIZE); ctx.stroke();
+            }
+            for (let y = 0; y <= WORLD_SIZE; y += 100) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD_SIZE, y); ctx.stroke();
+            }
+
+            // Borda do mapa
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+            // Loots
+            for (const l of loots) {
+                const icon = l.type === 'medkit' ? '💊' : l.type === 'armor' ? '🛡️' : l.type === 'ice' ? '🧊' : l.type === 'weapon' ? '🔫' : '🥇';
+                ctx.fillStyle = 'rgba(15,23,42,0.7)';
+                ctx.beginPath(); ctx.arc(l.x, l.y, l.r + 3, 0, Math.PI * 2); ctx.fill();
+                ctx.font = '20px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(icon, l.x, l.y);
+            }
+
+            // Paredes de Gelo
+            for (const w of iceWalls) {
+                ctx.save();
+                ctx.translate(w.x, w.y);
+                ctx.rotate(w.angle);
+                const alpha = Math.min(0.92, Math.max(0.35, w.life / 3));
+                ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+                ctx.strokeStyle = '#e0f2fe';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.roundRect(-w.width / 2, -w.thickness / 2, w.width, w.thickness, 6);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Árvores
+            for (const t of trees) {
+                ctx.fillStyle = '#14532d';
+                ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#166534';
+                ctx.beginPath(); ctx.arc(t.x - 4, t.y - 4, t.r * 0.72, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // Inimigos
+            for (const e of enemies) {
+                ctx.font = `${e.isBoss ? 34 : 26}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(e.emoji, e.x, e.y);
+
+                // Barra de vida
+                const bw = e.isBoss ? 52 : 38;
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(e.x - bw / 2, e.y - e.r - 12, bw, 6);
+                ctx.fillStyle = e.isBoss ? '#f59e0b' : '#ef4444';
+                ctx.fillRect(e.x - bw / 2, e.y - e.r - 12, bw * Math.max(0, e.hp / e.maxHp), 6);
+
+                // Nome
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 11px Inter, sans-serif';
+                ctx.fillText(e.name, e.x, e.y - e.r - 19);
+            }
+
+            // Jogador
+            ctx.font = `${Math.round(28 * Math.min(1.5, player.hornSize))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(player.emoji, player.x, player.y);
+
+            // Projéteis
+            for (const b of bullets) {
+                ctx.fillStyle = b.color;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Partículas
+            for (const p of particles) {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = Math.max(0, p.life * 2);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+
+            // Zona Segura
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(zone.x, zone.y, zone.r, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function loop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            update(dt);
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // ==================== CONTROLES ====================
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (e.code === 'KeyE') useMedkit();
+            if (e.code === 'KeyG') deployIceWall();
+            if (e.code === 'KeyQ') switchWeapon();
+            if (e.code === 'Digit1') switchWeapon(0);
+            if (e.code === 'Digit2') switchWeapon(1);
+            if (e.code === 'Digit3') switchWeapon(2);
+            if (e.code === 'Digit4') switchWeapon(3);
+            if (e.code === 'Digit5') switchWeapon(4);
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDash();
+        });
+        window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+        canvas.addEventListener('mousemove', e => {
+            if (!player) return;
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = e.clientX - rect.left;
+            mouse.y = e.clientY - rect.top;
+            player.angle = Math.atan2(mouse.y - canvas.height / 2, mouse.x - canvas.width / 2);
+        });
+        canvas.addEventListener('mousedown', () => { mouse.down = true; });
+        window.addEventListener('mouseup', () => { mouse.down = false; });
+
+        // Botão de Atirar (Mouse e Touch)
+        const btnFire = document.getElementById('btn-fire');
+        btnFire.addEventListener('mousedown', e => { e.preventDefault(); fireHeld = true; fireWeapon(); });
+        window.addEventListener('mouseup', () => { fireHeld = false; });
+        btnFire.addEventListener('touchstart', e => { e.preventDefault(); fireHeld = true; fireWeapon(); }, { passive: false });
+        btnFire.addEventListener('touchend', e => { e.preventDefault(); fireHeld = false; });
+
+        // Joystick Touch
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyActive = false;
+        joyZone.addEventListener('touchstart', e => { joyActive = true; }, { passive: false });
+        joyZone.addEventListener('touchmove', e => {
+            if (!joyActive) return;
+            e.preventDefault();
+            const rect = joyZone.getBoundingClientRect();
+            const t = e.touches[0];
+            const dx = t.clientX - (rect.left + rect.width / 2);
+            const dy = t.clientY - (rect.top + rect.height / 2);
+            const maxD = 32;
+            const d = Math.hypot(dx, dy);
+            const clamped = Math.min(maxD, d);
+            const ang = Math.atan2(dy, dx);
+            joyVec.x = Math.cos(ang) * (clamped / maxD);
+            joyVec.y = Math.sin(ang) * (clamped / maxD);
+            joyKnob.style.transform = `translate(${joyVec.x * maxD}px, ${joyVec.y * maxD}px)`;
+        }, { passive: false });
+        joyZone.addEventListener('touchend', () => {
+            joyActive = false;
+            joyVec = { x: 0, y: 0 };
+            joyKnob.style.transform = 'translate(0px, 0px)';
+        });
+
+        // Salvamento ao sair ou minimizar
+        window.addEventListener('beforeunload', () => {
+            saveRankState();
+            saveMatchState();
+        });
+        window.addEventListener('pagehide', () => {
+            saveRankState();
+            saveMatchState();
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                saveRankState();
+                saveMatchState();
+            }
+        });
+
+        // Inicialização
+        loadRankState();
+        loadOutfit();
+        applyOutfitToSVGs();
+        window.onload = function () {
+            resizeCanvas();
+            loadRankState();
+            loadOutfit();
+            applyOutfitToSVGs();
+            lastTime = performance.now();
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>
+```
